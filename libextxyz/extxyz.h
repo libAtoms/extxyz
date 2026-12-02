@@ -80,3 +80,26 @@ FILE *extxyz_fopen(const char *filename, const char *mode);
 int extxyz_fclose(FILE *fp);
 long extxyz_ftell(FILE *fp);
 int extxyz_fseek(FILE *fp, long offset, int whence);
+// as extxyz_ftell/extxyz_fseek, for files beyond 2 GB where long is 32 bits (Windows)
+long long extxyz_ftell64(FILE *fp);
+int extxyz_fseek64(FILE *fp, long long offset, int whence);
+
+/* Skip one frame without parsing it, to find where frames start (for an index
+   of a trajectory, or to reach frame N without reading the frames before it).
+   int extxyz_skip_frame(fp, nat, start)
+   Parameters:
+     FILE *fp: file pointer, positioned at the start of a natoms line (blank
+        lines before it are passed over). On success it is left at the start
+        of the next frame.
+     int *nat: NULL, or storage for the number of atoms of the frame
+     long long *start: NULL, or storage for the offset of the frame's natoms
+        line, for use with extxyz_fseek64() before extxyz_read_ll()
+   Returns
+     1 if a whole frame was skipped (natoms line, comment line and nat atom lines)
+     0 at end of file, with no further frame
+    -1 if what follows is not a frame, or the frame is cut short (as the last
+       frame of a file that is still being written can be)
+   Only line structure is checked: the comment line and the atom lines are not
+   parsed, so a frame that is skipped successfully can still fail to read.
+*/
+int extxyz_skip_frame(FILE *fp, int *nat, long long *start);

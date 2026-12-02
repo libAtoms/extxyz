@@ -13,3 +13,6 @@ EXPORTS
     extxyz_fclose
     extxyz_ftell
     extxyz_fseek
+    extxyz_ftell64
+    extxyz_fseek64
+    extxyz_skip_frame

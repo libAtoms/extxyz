@@ -225,6 +225,12 @@ meson install -C builddir                      # installs libextxyz under --pref
 The Meson build picks up PCRE2 via pkg-config, falling back to a bundled
 WrapDB build of PCRE2 if no system copy is found.
 
+`extxyz_read_ll()` reads the frame at the current position of a `FILE *`.
+To reach a frame further on without parsing those before it, or to build an
+index of a trajectory, `extxyz_skip_frame()` steps over one frame by its line
+structure alone and reports where it started; `extxyz_fseek64()` then returns
+to that offset (see `libextxyz/extxyz.h`).
+
 ## Fortran bindings
 
 To build the `fextxyz` executable demonstrating the Fortran bindings, you
