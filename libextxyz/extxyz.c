@@ -1,3 +1,11 @@
+// 64-bit file offsets for extxyz_ftell64/extxyz_fseek64 where off_t would
+// otherwise be 32 bits (must come before any system header)
+#ifndef _WIN32
+#ifndef _FILE_OFFSET_BITS
+#define _FILE_OFFSET_BITS 64
+#endif
+#include <sys/types.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1497,4 +1505,72 @@ long extxyz_ftell(FILE *fp) {
 
 int extxyz_fseek(FILE *fp, long offset, int whence) {
     return fseek(fp, offset, whence);
+}
+
+// 64-bit versions of the above: `long` is 32 bits on Windows (and on 32-bit
+// systems), which limits extxyz_ftell/extxyz_fseek to files of 2 GB.
+
+long long extxyz_ftell64(FILE *fp) {
+#ifdef _WIN32
+    return _ftelli64(fp);
+#else
+    return (long long) ftello(fp);
+#endif
+}
+
+int extxyz_fseek64(FILE *fp, long long offset, int whence) {
+#ifdef _WIN32
+    return _fseeki64(fp, offset, whence);
+#else
+    return fseeko(fp, (off_t) offset, whence);
+#endif
+}
+
+// Skip the rest of the current line, however long. If first != NULL the start
+// of the line is copied into it (at most n_first-1 chars, null-terminated).
+// Returns 0 at end of file before any character was read, otherwise 1.
+static int skip_line(FILE *fp, char *first, int n_first) {
+    char block[4096];
+    int got = 0;
+    if (first) first[0] = 0;
+    while (fgets(block, sizeof(block), fp)) {
+        size_t len = strlen(block);
+        if (first && !got) {
+            strncpy(first, block, n_first-1);
+            first[n_first-1] = 0;
+        }
+        got = 1;
+        if (len > 0 && block[len-1] == '\n') break;
+    }
+    return got;
+}
+
+int extxyz_skip_frame(FILE *fp, int *nat, long long *start) {
+    char buf[64];
+    int n, i;
+    long long pos;
+
+    while (1) {
+        pos = extxyz_ftell64(fp);
+        if (!skip_line(fp, buf, sizeof(buf))) return 0;
+        // natoms line: an integer, with nothing but whitespace after it
+        char *end;
+        long val = strtol(buf, &end, 10);
+        if (end != buf) {
+            while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') end++;
+            if (*end != 0 || val < 0 || val > 2147483647L) return -1;
+            n = (int) val;
+            break;
+        }
+        // tolerate blank lines before a frame (e.g. at the end of the file)
+        for (i = 0; buf[i] == ' ' || buf[i] == '\t' || buf[i] == '\r' || buf[i] == '\n'; i++);
+        if (buf[i] != 0) return -1;
+    }
+    if (start) *start = pos;
+    if (nat) *nat = n;
+    // comment line + one line per atom
+    for (i = 0; i <= n; i++) {
+        if (!skip_line(fp, NULL, 0)) return -1;
+    }
+    return 1;
 }
