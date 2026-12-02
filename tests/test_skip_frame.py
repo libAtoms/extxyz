@@ -23,6 +23,12 @@ def frame(nat, eol="\n", pad=""):
     return "".join(line + eol for line in lines)
 
 
+def write(path, text):
+    # bytes, so that the offsets are those of the text on every platform
+    # (write_text would turn each "\n" into "\r\n" on Windows)
+    path.write_bytes(text.encode())
+
+
 def scan(path):
     """-> ([(start, nat), ...], last return value, offset after the last frame)"""
     fp = cextxyz.cfopen(str(path), "rb")
@@ -44,7 +50,7 @@ def scan(path):
 def test_offsets_of_frames(tmp_path, eol):
     parts = [frame(2, eol), frame(5, eol), frame(0, eol), frame(3, eol)]
     path = tmp_path / "traj.xyz"
-    path.write_bytes("".join(parts).encode())
+    write(path, "".join(parts))
     frames, status, end = scan(path)
     assert status == 0
     starts, at = [], 0
@@ -57,7 +63,7 @@ def test_offsets_of_frames(tmp_path, eol):
 
 def test_frames_read_from_their_offsets(tmp_path):
     path = tmp_path / "traj.xyz"
-    path.write_text(frame(2) + frame(4) + frame(3))
+    write(path, frame(2) + frame(4) + frame(3))
     frames, status, _ = scan(path)
     assert status == 0 and len(frames) == 3
     start, nat = frames[1]
@@ -76,7 +82,7 @@ def test_long_lines_and_blank_lines(tmp_path):
     # a comment line longer than any internal buffer, blank lines between
     # frames and at the end of the file
     first = frame(2, pad=" comment=\"" + "x" * 20000 + "\"")
-    path.write_text(first + "\n\n" + frame(1) + "\n  \n")
+    write(path, first + "\n\n" + frame(1) + "\n  \n")
     frames, status, _ = scan(path)
     assert status == 0
     assert frames == [(0, 2), (len(first) + 2, 1)]
@@ -85,19 +91,19 @@ def test_long_lines_and_blank_lines(tmp_path):
 def test_truncated_last_frame(tmp_path):
     path = tmp_path / "traj.xyz"
     whole = frame(3)
-    path.write_text(whole + frame(4)[:-12])  # two atom lines short
+    write(path, whole + frame(4)[:-12])  # two atom lines short
     frames, status, _ = scan(path)
     assert frames == [(0, 3)]
     assert status == -1
-    path.write_text(whole + "4\n")           # only the natoms line
+    write(path, whole + "4\n")           # only the natoms line
     frames, status, _ = scan(path)
     assert frames == [(0, 3)] and status == -1
 
 
 def test_not_a_frame(tmp_path):
     path = tmp_path / "traj.xyz"
-    path.write_text(frame(1) + "not a number\n" + frame(1))
+    write(path, frame(1) + "not a number\n" + frame(1))
     frames, status, _ = scan(path)
     assert frames == [(0, 1)] and status == -1
-    path.write_text("")
+    write(path, "")
     assert scan(path) == ([], 0, 0)

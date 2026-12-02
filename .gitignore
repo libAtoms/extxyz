@@ -15,4 +15,6 @@ venv/
 
 # Claude notes (don't commit)
 MESON_BUILD_STATUS.md
-CLAUDE.md
+CLAUDE.md# generated at build time from python/extxyz/extxyz_kv_grammar.py
+libextxyz/extxyz_kv_grammar.c
+libextxyz/extxyz_kv_grammar.h
