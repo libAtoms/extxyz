@@ -68,6 +68,11 @@ typedef struct dict_entry_struct {
 
 void print_dict(DictEntry *dict);
 void free_dict(DictEntry *dict);
+// Frames may be read by several threads at once, from a FILE * each, if each
+// thread has a grammar of its own (compile_extxyz_kv_grammar()): a grammar
+// holds the buffers its regular expressions match into. With use_cleri == 0
+// no grammar is used, and extxyz_dispatch_init() has to have been called
+// before the threads start.
 int extxyz_read_ll(cleri_grammar_t *kv_grammar, FILE *fp, int *nat, DictEntry **info, DictEntry **arrays, char *comment, char *error_message);
 int extxyz_read_ll_opts(cleri_grammar_t *kv_grammar, FILE *fp, int *nat, DictEntry **info, DictEntry **arrays, char *comment, char *error_message, int use_tokenizer, int use_cleri);
 int extxyz_write_ll(FILE *fp, int nat, DictEntry *info, DictEntry *arrays);

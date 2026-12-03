@@ -19,6 +19,12 @@
 #include "extxyz_dispatch.h"
 #include "fast_format.h"
 
+// strtok() keeps its place in a variable that all threads share; the form
+// that is given somewhere to keep it is strtok_s in Microsoft's C library
+#ifdef _WIN32
+#define strtok_r strtok_s
+#endif
+
 void init_DictEntry(DictEntry *entry, const char *key, const int key_len) {
     if (key) {
         if (key_len <= 0) {
@@ -775,7 +781,7 @@ int extxyz_read_ll_opts(cleri_grammar_t *kv_grammar, FILE *fp, int *nat, DictEnt
         // only try if first entry has key, otherwise must have parsed nothing
         for (DictEntry *entry = *info; entry; entry = entry->next) {
             if (! strcmp(entry->key, "Properties")) {
-                // copy into props, so strtok doesn't modify copy in info dict
+                // copy into props, so strtok_r doesn't modify copy in info dict
                 char *p = ((char **)(entry->data))[0];
                 props = (char *) malloc((strlen(p)+1)*sizeof(char));
                 strcpy(props, p);
@@ -826,7 +832,8 @@ int extxyz_read_ll_opts(cleri_grammar_t *kv_grammar, FILE *fp, int *nat, DictEnt
     // always assigned at the top of the loop below before any use.
     DictEntry *cur_array = (DictEntry *) 0;
 
-    char *pf = strtok(props, ":");
+    char *props_rest = 0;
+    char *pf = strtok_r(props, ":", &props_rest);
     int prop_i = 0, tot_col_num = 0;
     while (pf) {
         if (! *arrays) {
@@ -841,7 +848,7 @@ int extxyz_read_ll_opts(cleri_grammar_t *kv_grammar, FILE *fp, int *nat, DictEnt
         init_DictEntry(cur_array, pf, strlen(pf));
 
         // advance to col type
-        pf = strtok(NULL, ":");
+        pf = strtok_r(NULL, ":", &props_rest);
         if (! pf) {
             sprintf(error_message, "Failed to parse Properties: missing type field for property '%s' (# %d)", cur_array->key, prop_i);
             free(props);
@@ -859,7 +866,7 @@ int extxyz_read_ll_opts(cleri_grammar_t *kv_grammar, FILE *fp, int *nat, DictEnt
         char col_type = pf[0];
 
         // advance to col num
-        pf = strtok(NULL, ":");
+        pf = strtok_r(NULL, ":", &props_rest);
         if (! pf) {
             sprintf(error_message, "Failed to parse Properties: missing column count for property '%s' (# %d)", cur_array->key, prop_i);
             free(props);
@@ -928,7 +935,7 @@ int extxyz_read_ll_opts(cleri_grammar_t *kv_grammar, FILE *fp, int *nat, DictEnt
         }
 
         // ready to next triplet
-        pf = strtok(NULL, ":");
+        pf = strtok_r(NULL, ":", &props_rest);
         prop_i++;
         tot_col_num += col_num;
     }
