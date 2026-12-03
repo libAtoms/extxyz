@@ -83,6 +83,9 @@ jobs:
         meson compile -C builddir extxyz cextxyz fextxyz
         # Make fextxyz visible at the path tests/conftest.py expects.
         ln -sf "${PWD}/builddir/libextxyz/fextxyz" libextxyz/fextxyz
+    - name: Test the C library (formatter, reading from several threads)
+      run: meson test -C builddir --print-errorlogs
+
     - name: Test extxyz core (no ASE imports)
       run: pytest -v tests/
 
