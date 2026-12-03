@@ -231,6 +231,11 @@ index of a trajectory, `extxyz_skip_frame()` steps over one frame by its line
 structure alone and reports where it started; `extxyz_fseek64()` then returns
 to that offset (see `libextxyz/extxyz.h`).
 
+Several threads may read frames at the same time, each from its own `FILE *`,
+provided each has its own grammar from `compile_extxyz_kv_grammar()`: a
+compiled grammar holds the buffers its regular expressions match into, so it
+cannot be shared between threads that parse concurrently.
+
 ## Fortran bindings
 
 To build the `fextxyz` executable demonstrating the Fortran bindings, you
